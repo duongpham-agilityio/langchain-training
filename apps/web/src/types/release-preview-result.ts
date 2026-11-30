@@ -6,7 +6,7 @@ import {
 } from '@training/contracts';
 import type { ReleaseNotesDraft } from '@/types/release-notes-draft.ts';
 
-// What apps/ai `renderReleaseNotesPreview` returns, as a JSON string. Three shapes:
+// What the `renderReleaseNotesPreview` frontend tool returns, as a JSON string. Three shapes:
 // rendered, unknown format (refused), over the format's length limit (a draft
 // with the error and no text).
 const RenderedSchema = z.object({
@@ -44,8 +44,6 @@ const ReleasePreviewResultSchema = z.union([
   OverLimitSchema,
   ToolErrorSchema,
 ]);
-
-export type ReleasePreviewResult = z.infer<typeof ReleasePreviewResultSchema>;
 
 export type ReleasePreviewOutcome =
   // No result yet: render nothing.
@@ -144,7 +142,7 @@ export const parseReleasePreviewResult = (
 
 const EditRefusalSchema = z.object({ ok: z.literal(false), error: z.string() });
 
-// What apps/ai `editReleaseItem` returns after an Accept: the new draft in the same shape as the
+// What the `editReleaseItem` frontend tool returns after an Accept: the new draft in the same shape as the
 // preview tool, or `{ ok: false, error }` when the edit was refused (outdated draft, unknown item).
 export const parseEditReleaseItemResult = (
   raw: unknown,
@@ -164,7 +162,7 @@ const AnswerRefusalSchema = z.object({
 
 export const CHANGELOG_ANSWER_LABEL = 'Changelog answer';
 
-// What apps/ai `showChangelogAnswer` returns: a Markdown answer for the Live Preview. It is a draft
+// What the `showChangelogAnswer` frontend tool returns: a Markdown answer for the Live Preview. It is a draft
 // without `release`/`hash`, so it cannot be archived, edited or sent as release notes.
 export const parseChangelogAnswerResult = (
   raw: unknown,

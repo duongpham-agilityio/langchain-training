@@ -1,5 +1,9 @@
 import { useReleaseWorkspaceStore } from '@/store/release-workspace-store.ts';
-import { EMPTY_DRAFT_THREAD_STATE, toDraftKey } from '@/store/draft-slice.ts';
+import {
+  EMPTY_DRAFT_THREAD_STATE,
+  getDraftOnScreen,
+  toDraftKey,
+} from '@/store/draft-slice.ts';
 import { useThreadSession } from '@/hooks/use-thread-session.ts';
 import type { ReleaseNotesDraft } from '@/types/release-notes-draft.ts';
 
@@ -19,7 +23,7 @@ export interface ReleaseDraftView {
 // Read-only projection of the draft slice — safe to call from any number of
 // components or hooks. Tool registration lives only in useReleaseDraft()
 // (use-release-draft.tsx), which must stay a single call site; calling
-// useRenderTool from more than one mounted place would register the tool twice.
+// useFrontendTool from more than one mounted place would register the tool twice.
 export const useReleaseDraftView = (): ReleaseDraftView => {
   const { threadId } = useThreadSession();
   const threadState = useReleaseWorkspaceStore(
@@ -27,7 +31,7 @@ export const useReleaseDraftView = (): ReleaseDraftView => {
   );
 
   const { selected, archivedDraftKeys } = threadState;
-  const draft = selected?.draft ?? threadState.draft;
+  const draft = getDraftOnScreen(threadState);
 
   return {
     draft,

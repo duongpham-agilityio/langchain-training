@@ -8,7 +8,7 @@ interface EditApprovalCardProps {
   onReject: () => void;
 }
 
-// Accept/Reject card for the agent's edit approval (AG-UI interrupt). Shows the old and the new
+// Accept/Reject card for the edit approval (human-in-the-loop frontend tool). Shows the old and the new
 // sentence; buttons lock after the first click so one answer cannot be sent twice.
 const EditApprovalCard = ({
   before,

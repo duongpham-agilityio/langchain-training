@@ -1,19 +1,42 @@
 import { useEffect, useRef } from 'react';
-import { z } from 'zod';
-import { useRenderTool } from '@copilotkit/react-core/v2';
+import {
+  ToolCallStatus,
+  useFrontendTool,
+  useHumanInTheLoop,
+} from '@copilotkit/react-core/v2';
 import { useReleaseWorkspaceStore } from '@/store/release-workspace-store.ts';
-import type { SelectedDraft } from '@/store/draft-slice.ts';
+import {
+  EMPTY_DRAFT_THREAD_STATE,
+  getDraftOnScreen,
+  type SelectedDraft,
+} from '@/store/draft-slice.ts';
+import { findItemDescription } from '@/lib/release-notes/find-item-description.ts';
+import EditApprovalCard from '@/components/chat/EditApprovalCard.tsx';
 import {
   useReleaseDraftView,
   type ReleaseDraftView,
 } from '@/hooks/use-release-draft-view.ts';
 import { formatReleaseDateDisplay } from '@/lib/release-notes/release-title.ts';
+import { useActiveProject } from '@/hooks/use-active-project.ts';
 import { useThreadSession } from '@/hooks/use-thread-session.ts';
+import { getBrowserTimeZone } from '@/lib/time-zone.ts';
 import { useIsLatestToolCall } from '@/hooks/use-is-latest-tool-call.ts';
 import ToolErrorCard from '@/components/chat/ToolErrorCard.tsx';
 import ReleaseDraftCard from '@/components/release-notes/ReleaseDraftCard.tsx';
-import { RELEASE_COPILOT_AGENT_ID } from '@training/contracts';
-import { TOOL_NAMES } from '@training/contracts';
+import {
+  buildChangelogAnswerResult,
+  buildEditReleaseItemResult,
+  buildReleasePreviewResult,
+  EDIT_RELEASE_ITEM_DESCRIPTION,
+  EDIT_RELEASE_ITEM_MESSAGES,
+  EditReleaseItemToolInputSchema,
+  RELEASE_COPILOT_AGENT_ID,
+  RELEASE_NOTES_PREVIEW_DESCRIPTION,
+  ReleaseNotesPreviewInputSchema,
+  SHOW_CHANGELOG_ANSWER_DESCRIPTION,
+  ShowChangelogAnswerInputSchema,
+  TOOL_NAMES,
+} from '@training/contracts';
 import ToolRefusalCard from '@/components/chat/ToolRefusalCard.tsx';
 import type { ReleaseNotesDraft } from '@/types/release-notes-draft.ts';
 import {
@@ -86,7 +109,8 @@ const DraftToolCall = ({
 };
 
 // Owns the "Build release notes dynamic platform" domain end to end: registers
-// the renderReleaseNotesPreview render tool — SINGLE CALL SITE, see Task 9 —
+// the renderReleaseNotesPreview frontend tool (runs in the browser; the agent
+// only gets its JSON result back) — SINGLE CALL SITE, see Task 9 —
 // and returns the full draft view via useReleaseDraftView underneath. Any
 // OTHER hook or component that only needs to read the draft/platform content
 // must call useReleaseDraftView() instead of this one.
@@ -104,6 +128,14 @@ export const useReleaseDraft = ({
   useEffect(() => {
     threadIdRef.current = threadId;
   }, [threadId]);
+
+  // The handler reads the project at call time: it must be the one AppProviders
+  // sends in X-Project-Id, which the server verified for this run.
+  const { activeProject } = useActiveProject();
+  const activeProjectIdRef = useRef(activeProject?.id);
+  useEffect(() => {
+    activeProjectIdRef.current = activeProject?.id;
+  }, [activeProject?.id]);
 
   const view = useReleaseDraftView();
   const setDraft = useReleaseWorkspaceStore((state) => state.setDraft);
@@ -142,28 +174,83 @@ export const useReleaseDraft = ({
     );
   };
 
-  useRenderTool({
+  // The draft the Live Preview shows right now (the store, the same source the agent's draft context reads).
+  const readDraftOnScreen = () =>
+    getDraftOnScreen(
+      useReleaseWorkspaceStore.getState().draftByThread[threadIdRef.current] ??
+        EMPTY_DRAFT_THREAD_STATE,
+    );
+
+  // Edit approval (F-19) is human in the loop in the browser: the model's call shows the Before/After card,
+  // Accept checks the hash against the draft on screen and answers with the new draft (the preview tool's result
+  // shape), Reject answers with a refusal so the model stops. Nothing is saved.
+  useHumanInTheLoop({
     name: TOOL_NAMES.editReleaseItem,
-    parameters: z.object({}).loose(),
+    description: EDIT_RELEASE_ITEM_DESCRIPTION,
+    parameters: EditReleaseItemToolInputSchema,
     agentId: RELEASE_COPILOT_AGENT_ID,
-    render: renderEditResult,
+    render: (props) => {
+      if (props.status === ToolCallStatus.Complete) {
+        return renderEditResult(props);
+      }
+      if (props.status !== ToolCallStatus.Executing) return <></>;
+      const { args, respond } = props;
+      return (
+        <EditApprovalCard
+          before={findItemDescription(args.release, args.itemId)}
+          after={args.description}
+          onAccept={async () => {
+            const draft = readDraftOnScreen();
+            const result = await buildEditReleaseItemResult(
+              args,
+              draft?.hash
+                ? { hash: draft.hash, format: draft.platform }
+                : undefined,
+            );
+            await respond(JSON.stringify(result));
+          }}
+          onReject={() =>
+            respond(
+              JSON.stringify({
+                ok: false,
+                error: EDIT_RELEASE_ITEM_MESSAGES.REJECTED,
+              }),
+            )
+          }
+        />
+      );
+    },
   });
 
   // A changelog answer (F-29) is Markdown for the Live Preview, not a release draft; it reuses the
   // edit result's card and sync (same outcome shapes).
-  useRenderTool({
+  useFrontendTool({
     name: TOOL_NAMES.showChangelogAnswer,
-    parameters: z.object({}).loose(),
+    description: SHOW_CHANGELOG_ANSWER_DESCRIPTION,
+    parameters: ShowChangelogAnswerInputSchema,
     agentId: RELEASE_COPILOT_AGENT_ID,
+    handler: async (input) => JSON.stringify(buildChangelogAnswerResult(input)),
     render: (props) => renderEditResult(props, parseChangelogAnswerResult),
   });
 
-  useRenderTool({
+  useFrontendTool({
     name: TOOL_NAMES.renderReleaseNotesPreview,
+    description: RELEASE_NOTES_PREVIEW_DESCRIPTION,
+    // Shared with the server prompt; the model sees this definition, not a server tool.
+    parameters: ReleaseNotesPreviewInputSchema,
+    agentId: RELEASE_COPILOT_AGENT_ID,
+    // The result goes back to the agent as a JSON string (the shape
+    // parseReleasePreviewResult reads), in the browser's time zone.
+    handler: async (input) =>
+      JSON.stringify(
+        await buildReleasePreviewResult(input, {
+          now: new Date(),
+          timeZone: getBrowserTimeZone(),
+          projectId: activeProjectIdRef.current,
+        }),
+      ),
     // The call's arguments (release input) are not shown; the card is built
     // from the tool's result.
-    parameters: z.object({}).loose(),
-    agentId: RELEASE_COPILOT_AGENT_ID,
     render: (props) => {
       // The preview must never stream: show nothing until the tool call has
       // its final result, so the card and Live Preview appear complete.

@@ -8,8 +8,8 @@ interface EmailSendConfirmCardProps {
   onReject: () => void;
 }
 
-// Approve/Reject card for the agent's email send (AG-UI interrupt). The recipient is typed here and
-// travels in the approval answer only: the model never gets it. Send stays disabled while the
+// Approve/Reject card for the agent's email send (frontend human-in-the-loop tool). The recipient is typed here and
+// travels only in the request body of the email route: the model never gets it. Send stays disabled while the
 // address is empty or invalid (the server checks it again). Buttons lock after the first click.
 const EmailSendConfirmCard = ({
   label,

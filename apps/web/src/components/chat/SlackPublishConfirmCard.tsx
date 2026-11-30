@@ -7,7 +7,7 @@ interface SlackPublishConfirmCardProps {
   onReject: () => void;
 }
 
-// Approve/Reject card for the agent's Slack publish approval (AG-UI interrupt).
+// Approve/Reject card for the agent's Slack publish approval (frontend human-in-the-loop tool).
 // Buttons lock after the first click so one approval cannot be sent twice.
 const SlackPublishConfirmCard = ({
   label,

@@ -1,20 +1,14 @@
+import { formatReleaseDate as formatReleaseDateInZone } from '@training/contracts';
 import { getFormatPresentation } from '@/lib/release-notes/format-presentation.ts';
 import { getBrowserTimeZone } from '@/lib/time-zone.ts';
 import type { ReleaseNotesDraft } from '../../types/release-notes-draft';
 import type { ReleaseHistoryItem } from '../../types/release';
 
+// Same day text the preview tool puts in a release (shared with the server), only with browser defaults.
 export const formatReleaseDate = (
   now: Date = new Date(),
   timeZone: string = getBrowserTimeZone(),
-): string =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
-    .format(now)
-    .replaceAll('-', '');
+): string => formatReleaseDateInZone(now, timeZone);
 
 export const parseReleaseDate = (releaseDate: string): Date => {
   const year = Number(releaseDate.slice(0, 4));
