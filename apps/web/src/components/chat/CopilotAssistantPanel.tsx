@@ -3,13 +3,17 @@ import { CopilotChat, useAgent } from '@copilotkit/react-core/v2';
 import { RELEASE_COPILOT_AGENT_ID } from '@training/contracts';
 import { useChatSendFailureListener } from '@/hooks/use-chat-send-failure.ts';
 import { useDraftThreadRow } from '@/hooks/use-draft-thread-row.ts';
+import { useProcessingStatus } from '@/hooks/use-processing-status.ts';
 import CopilotAssistantMessage from './CopilotAssistantMessage.tsx';
 import CopilotUserMessage from './CopilotUserMessage.tsx';
+import ProcessingIndicator from './ProcessingIndicator.tsx';
 import WelcomeScreen from './WelcomeScreen.tsx';
 import { useAgentContext } from '@/hooks/use-agent-context.ts';
 
 const CopilotAssistantPanel = () => {
   const { agent } = useAgent({ agentId: RELEASE_COPILOT_AGENT_ID });
+
+  useProcessingStatus();
 
   useAgentContext();
 
@@ -39,6 +43,7 @@ const CopilotAssistantPanel = () => {
         messageView={{
           assistantMessage: CopilotAssistantMessage,
           userMessage: CopilotUserMessage,
+          cursor: ProcessingIndicator,
           className: 'mx-auto flex h-full w-full flex-col gap-6 px-8 pt-7 pb-3',
         }}
       />
