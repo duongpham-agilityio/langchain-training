@@ -1,4 +1,3 @@
-// Constants
 import {
   CHANGE_TYPES,
   RELEASE_BREAKING_LABEL,
@@ -6,12 +5,8 @@ import {
   RELEASE_FORMAT_LABELS,
   RELEASE_FORMAT_LIMITS,
   type ReleaseFormat,
-} from "@/constants";
-
-// Schemas
-import type { Change, Release } from "@/schemas";
-
-// Utils
+} from "./constants";
+import type { Change, Release } from "./release";
 import { renderReleaseEmail } from "./render-release-email";
 
 export type RenderReleaseResult =
