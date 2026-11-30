@@ -1,5 +1,9 @@
 import { useEffect } from 'react';
-import { CopilotChat, useAgent } from '@copilotkit/react-core/v2';
+import {
+  CopilotChat,
+  useAgent,
+  useDefaultRenderTool,
+} from '@copilotkit/react-core/v2';
 import { RELEASE_COPILOT_AGENT_ID } from '@training/contracts';
 import { useChatSendFailureListener } from '@/hooks/use-chat-send-failure.ts';
 import { useDraftThreadRow } from '@/hooks/use-draft-thread-row.ts';
@@ -9,8 +13,15 @@ import ProcessingIndicator from './ProcessingIndicator.tsx';
 import WelcomeScreen from './WelcomeScreen.tsx';
 import { useAgentContext } from '@/hooks/use-agent-context.ts';
 
+// Wildcard renderer for the tools that have none of their own (the server tools: load_skill,
+// getChangelog, the memory tools...). It draws nothing, but `group: true` makes CopilotKit pass
+// those calls to the tool group (ToolActivityGroup), which shows the running one as a status line.
+const renderNothing = () => null;
+
 const CopilotAssistantPanel = () => {
   const { agent } = useAgent({ agentId: RELEASE_COPILOT_AGENT_ID });
+
+  useDefaultRenderTool({ render: renderNothing, group: true }, []);
 
   useAgentContext();
 
