@@ -4,15 +4,12 @@ import ProcessingStatus from './ProcessingStatus.tsx';
 
 // Replaces CopilotKit's default pulsing-circle cursor (`messageView.cursor`).
 // CopilotKit mounts it only while a run is going and removes it when the run
-// ends. It shows "Thinking" whenever no tool is on screen. While a tool runs
-// the status comes from the tool group (ToolActivityGroup) instead, so this
-// steps aside then, to avoid two status lines.
+// ends. The text comes from the store that `use-processing-status.ts` fills
+// from the agent's stream events; before the first event it says Thinking.
 const ProcessingIndicator = () => {
-  const toolShown = useProcessingStatusStore((s) => s.activeToolGroups > 0);
+  const message = useProcessingStatusStore((s) => s.message);
 
-  // The slot type wants an element, so an empty fragment instead of null.
-  if (toolShown) return <></>;
-  return <ProcessingStatus text={THINKING_MESSAGE} />;
+  return <ProcessingStatus text={message ?? THINKING_MESSAGE} />;
 };
 
 export default ProcessingIndicator;
