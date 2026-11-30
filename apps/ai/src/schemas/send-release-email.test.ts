@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isValidEmailAddress, SendReleaseEmailInputSchema } from "./send-release-email";
+import { EmailSendToolInputSchema as SendReleaseEmailInputSchema, isValidEmailAddress } from "./send-release-email";
 
 describe("isValidEmailAddress", () => {
   it.each(["me@example.com", "first.last+tag@sub.example.co", "  padded@example.com  "])(

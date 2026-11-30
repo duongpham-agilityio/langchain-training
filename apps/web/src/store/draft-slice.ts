@@ -23,7 +23,12 @@ export const EMPTY_DRAFT_THREAD_STATE: DraftThreadState = {
   archivedDraftKeys: [],
 };
 
-export const toDraftKey = (draft: ReleaseNotesDraft): string => JSON.stringify(draft);
+// The draft the Live Preview shows: the reopened one, otherwise the newest.
+export const getDraftOnScreen = (
+  threadState: DraftThreadState,
+): ReleaseNotesDraft | null => threadState.selected?.draft ?? threadState.draft;
+
+export const toDraftKey =(draft: ReleaseNotesDraft): string => JSON.stringify(draft);
 
 export interface DraftSlice {
   draftByThread: Record<string, DraftThreadState>;

@@ -56,17 +56,23 @@ export type DraftContext = z.infer<typeof DraftContextSchema>;
 
 /**
  * Input of the chat tool that rewrites one item of a draft (F-19). The release and the hash are the
- * ones the edit was requested against; the server refuses the edit when they are not the draft on screen.
+ * ones the edit was requested against; the browser refuses the edit when they are not the draft on screen.
+ * The tool is a frontend tool, so the model sees these `describe` texts from the client's definition. No
+ * `.nullable()` / `.nullish()`: the stock `@ag-ui/langchain` bridge cannot convert them.
  */
 export const EditReleaseItemToolInputSchema = z.object({
-  itemId: z.string().min(1),
+  itemId: z
+    .string()
+    .min(1)
+    .describe("The item id from the edit request: `openingLine` or the id of one change."),
   description: z
     .string()
     .trim()
     .min(1)
-    .regex(/^[^\n\r]+$/, "description must be one line"),
-  release: ReleaseSchema,
-  hash: z.string().min(1),
+    .regex(/^[^\n\r]+$/, "description must be one line")
+    .describe("The new text of that item, one sentence on one line. Never touch any other item."),
+  release: ReleaseSchema.describe("The release object from the edit request, copied unchanged."),
+  hash: z.string().min(1).describe("The draft hash from the edit request, copied unchanged."),
 });
 
 export type EditReleaseItemToolInput = z.infer<typeof EditReleaseItemToolInputSchema>;

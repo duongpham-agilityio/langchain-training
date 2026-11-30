@@ -1,10 +1,7 @@
-import { ReleaseSchema, type ReleaseFormat } from "@training/contracts";
+import { ReleaseSchema, renderRelease, type ReleaseFormat } from "@training/contracts";
 
 // Schemas
 import type { ReleaseHistoryRecord } from "@/schemas";
-
-// Utils
-import { renderRelease } from "./render-release";
 
 export type ReleaseHistoryRow = {
   id: string;

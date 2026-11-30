@@ -1,3 +1,4 @@
+import { renderReleaseEmail } from "@training/contracts";
 import { Hono } from "hono";
 
 // Constants
@@ -5,9 +6,6 @@ import { RELEASE_EMAIL_RENDER_PATH } from "@/constants";
 
 // Schemas
 import { ReleaseSchema } from "@/schemas";
-
-// Utils
-import { renderReleaseEmail } from "@/utils";
 
 export const createReleaseEmailRoute = () => {
   const route = new Hono();

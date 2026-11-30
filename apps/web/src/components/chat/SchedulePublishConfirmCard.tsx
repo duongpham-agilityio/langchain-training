@@ -24,7 +24,7 @@ const formatLocalTime = (localDateTime: string): string => {
   return `${dayText}, ${time} (${zone})`;
 };
 
-// Approve/Reject card for the agent's "schedule a Slack send" approval (AG-UI interrupt).
+// Approve/Reject card for the agent's "schedule a Slack send" approval (frontend human-in-the-loop tool).
 const SchedulePublishConfirmCard = ({
   label,
   localDateTime,

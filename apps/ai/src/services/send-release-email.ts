@@ -1,3 +1,4 @@
+import { renderReleaseEmail } from "@training/contracts";
 import type { Pool } from "pg";
 
 // Configs
@@ -13,9 +14,9 @@ import { getStoredRelease, recordEmailSend } from "@/db";
 import { isValidEmailAddress, ReleaseSchema } from "@/schemas";
 
 // Utils
-import { EmailSendError, renderReleaseEmail, sendEmailWithResend } from "@/utils";
+import { EmailSendError, sendEmailWithResend } from "@/utils";
 
-export type SendReleaseEmailResult = { ok: true } | { ok: false; error: string };
+export type SendReleaseEmailResult = { ok: true } | { ok: false; error: string; status: 400 | 404 | 500 | 502 };
 
 /**
  * Emails the HTML rendering of a stored release and records the outcome with the recipient in
@@ -30,15 +31,15 @@ export const sendReleaseEmail = async (
   recipient: unknown,
 ): Promise<SendReleaseEmailResult> => {
   if (!isValidEmailAddress(recipient)) {
-    return { ok: false, error: EMAIL_ERROR_MESSAGES.INVALID_RECIPIENT };
+    return { ok: false, error: EMAIL_ERROR_MESSAGES.INVALID_RECIPIENT, status: 400 };
   }
   const to = recipient.trim();
 
   const apiKey = config.resendApiKey;
-  if (!apiKey) return { ok: false, error: EMAIL_ERROR_MESSAGES.MISSING_API_KEY };
+  if (!apiKey) return { ok: false, error: EMAIL_ERROR_MESSAGES.MISSING_API_KEY, status: 500 };
 
   const stored = ReleaseSchema.safeParse(await getStoredRelease(pool, ownerId, releaseId));
-  if (!stored.success) return { ok: false, error: EMAIL_ERROR_MESSAGES.RELEASE_NOT_FOUND };
+  if (!stored.success) return { ok: false, error: EMAIL_ERROR_MESSAGES.RELEASE_NOT_FOUND, status: 404 };
 
   const { subject, html } = renderReleaseEmail(stored.data);
   try {
@@ -48,7 +49,7 @@ export const sendReleaseEmail = async (
     await recordEmailSend(pool, ownerId, releaseId, to, { status: "failed", error: error.message }).catch(
       (e) => console.error(`[ai] could not record failed email send: ${String(e)}`),
     );
-    return { ok: false, error: error.message };
+    return { ok: false, error: error.message, status: 502 };
   }
 
   // The mail is already out: a bookkeeping failure must not make the send look failed.

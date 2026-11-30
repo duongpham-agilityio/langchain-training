@@ -1,8 +1,5 @@
-// Schemas
-import type { Release } from "@/schemas";
-
-// Utils
 import { escapeHtml } from "./escape-html";
+import type { Release } from "./release";
 
 /**
  * Pure renderer for the release email. Inline styles only (mail clients drop <style>),

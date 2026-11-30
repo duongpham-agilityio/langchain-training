@@ -1,5 +1,5 @@
 /**
- * Key under `configurable` that carries the on-screen draft from `ReleaseNotesAguiAgent` to the
+ * Key under `configurable` that carries the on-screen draft from `chainFn` to the
  * draft-context middleware. The value is an object on purpose: LangGraph copies string, number and
  * boolean `configurable` values into checkpoint metadata (and traces), an object is not copied.
  */

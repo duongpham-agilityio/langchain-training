@@ -1,27 +1,22 @@
-import { createAgent, humanInTheLoopMiddleware } from "langchain";
+import { createAgent } from "langchain";
 import { ChatOpenAI } from "@langchain/openai";
 
 // Configs
 import { config } from "@/config";
 
 // Constants
-import {
-  EDIT_APPROVAL_DESCRIPTION,
-  EMAIL_APPROVAL_DESCRIPTION,
-  SCHEDULE_APPROVAL_DESCRIPTION,
-  SLACK_APPROVAL_DESCRIPTION,
-  SYSTEM_PROMPT,
-  TOOL_NAMES,
-} from "@/constants";
+import { SYSTEM_PROMPT } from "@/constants";
 
 // Middlewares
 import {
+  createApprovalGateMiddleware,
   createDraftContextMiddleware,
+  createFrontendToolsMiddleware,
   createModelFallbackMiddleware,
   createModelLogMiddleware,
   createPiiMiddleware,
+  createPromptInjectionMiddleware,
   logAgentModel,
-  createScheduleValidationMiddleware,
   createUserTemplateMiddleware,
   memoryMiddleware,
   skillsMiddleware,
@@ -33,6 +28,9 @@ import { contextSchema } from "./context";
 // Tools
 import { createTools } from "@/tools";
 
+// Utils
+import type { PromptInjectionGuard } from "@/utils";
+
 import type { Pool } from "pg";
 
 type CreateAgentParams = Parameters<typeof createAgent>[0];
@@ -43,6 +41,8 @@ export type CreateBaseAgentOptions = {
   /** Long-term per-user memory (F-16); without it the memory tools are not registered. */
   store?: CreateAgentParams["store"];
   systemPrompt?: string;
+  /** Stock AG-UI path only: the guard runs as agent middleware. Leave unset when the caller guards the message itself. */
+  promptInjectionGuard?: PromptInjectionGuard;
 };
 
 export const createBaseAgent = (
@@ -52,6 +52,7 @@ export const createBaseAgent = (
   checkpointer,
   store,
   systemPrompt = SYSTEM_PROMPT,
+  promptInjectionGuard,
 }: CreateBaseAgentOptions = {},
 ) =>
   createAgent({
@@ -59,8 +60,10 @@ export const createBaseAgent = (
     tools: createTools(pool, store, config.publicBaseUrl),
     systemPrompt,
     contextSchema,
-    // Skills and Slack approval always on; callers add more (e.g. guards) after it.
+    // Skills always on; callers add more (e.g. guards) after it.
     middleware: [
+      // First, so a blocked message stops the turn before anything else runs on it.
+      ...(promptInjectionGuard ? [createPromptInjectionMiddleware(promptInjectionGuard)] : []),
       // Logs the model that answered each call, including a fallback; outside the fallback wrapper to see its result.
       createModelLogMiddleware(),
       // A failing primary call is retried on the fallback model.
@@ -73,30 +76,11 @@ export const createBaseAgent = (
       memoryMiddleware,
       // Adds the on-screen draft to the latest user message for the model call only (not stored).
       createDraftContextMiddleware(),
-      // Pauses the run (LangGraph interrupt) until the user approves or rejects a Slack publish or an email send.
-      humanInTheLoopMiddleware({
-        interruptOn: {
-          [TOOL_NAMES.publishReleaseNotesToSlack]: {
-            allowedDecisions: ["approve", "reject"],
-            description: SLACK_APPROVAL_DESCRIPTION,
-          },
-          [TOOL_NAMES.sendReleaseEmail]: {
-            allowedDecisions: ["approve", "reject"],
-            description: EMAIL_APPROVAL_DESCRIPTION,
-          },
-          [TOOL_NAMES.scheduleReleaseSend]: {
-            allowedDecisions: ["approve", "reject"],
-            description: SCHEDULE_APPROVAL_DESCRIPTION,
-          },
-          // Accept applies the edit, Reject changes nothing (the tool body never runs).
-          [TOOL_NAMES.editReleaseItem]: {
-            allowedDecisions: ["approve", "reject"],
-            description: EDIT_APPROVAL_DESCRIPTION,
-          },
-        },
-      }),
-      // After the approval middleware on purpose (afterModel runs in reverse): bad times never reach the card.
-      createScheduleValidationMiddleware(),
+      // Adds the browser's frontend tools to the model request and ends the run when the model calls one, so the
+      // client runs it (see the middleware). Inert when the run carries no frontend tools.
+      createFrontendToolsMiddleware(),
+      // The send tools run only after the user approved the same release on the card (see the middleware).
+      createApprovalGateMiddleware(),
       ...(middleware ?? []),
     ],
     checkpointer,

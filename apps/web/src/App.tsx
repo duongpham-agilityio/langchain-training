@@ -27,7 +27,7 @@ const WORKSPACE_NAME = 'Release Builder';
 const AppContent = () => {
   const location = useLocation();
   const { session, signOut } = useAuth();
-  const { threadId, threads, selectThread, startNewChatInProject } =
+  const { threadId, threads, isThreadsLoading, selectThread, startNewChatInProject } =
     useThreadSession();
   const { projects, isProjectsLoading, activeProject, setActiveProjectId } =
     useActiveProject();
@@ -42,6 +42,15 @@ const AppContent = () => {
     if (openThreadProjectId) setActiveProjectId(openThreadProjectId);
   }, [openThreadProjectId, setActiveProjectId]);
   useThreadUrlSync();
+
+  // The server answers 404 "Project not found" to a run or connect without a verified X-Project-Id. After a reload the
+  // header is not known yet (projects still loading) or is the stored project while the open thread belongs to
+  // another one (threads still loading). The chat mounts only once the header matches the open thread's project.
+  const isProjectResolved =
+    !isProjectsLoading &&
+    !isThreadsLoading &&
+    activeProject !== undefined &&
+    (openThreadProjectId === undefined || openThreadProjectId === activeProject.id);
 
   const isHistoryActive = location.pathname === ROUTE_HISTORY;
   const isChangelogActive = location.pathname === ROUTE_CHANGELOG;
@@ -71,7 +80,7 @@ const AppContent = () => {
         </AppSidebar>
       }
     >
-      {hasNoProject ? null : <Outlet />}
+      {hasNoProject || !isProjectResolved ? null : <Outlet />}
       {hasNoProject && <CreateProjectDialog isRequired />}
       {isCreatingProject && !hasNoProject && (
         <CreateProjectDialog onClose={() => setIsCreatingProject(false)} />

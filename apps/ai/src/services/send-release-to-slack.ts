@@ -20,7 +20,7 @@ export type SendReleaseToSlackResult =
   | { ok: false; error: string; status: 400 | 404 | 500 | 502 | 504 };
 
 /**
- * The one Slack send both entry points share (the route and the chat tool): loads the stored release,
+ * The one Slack send both entry points share (the History route and the approval route): loads the stored release,
  * posts its Slack rendering, then records the outcome in `release_sends`. A failed post is recorded with
  * its error; a message that never left (not found, over the limit) writes no row.
  */
