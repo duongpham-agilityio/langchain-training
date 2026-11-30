@@ -152,3 +152,35 @@
     margin: 0;
   }
 }
+
+/*
+ * Animated trailing dots for the chat processing indicator
+ * (components/chat/ProcessingIndicator.tsx). Unlayered on purpose: it only
+ * targets our own class, so it cannot fight CopilotKit's layered styles.
+ * With reduced motion the dots stay static ("…") instead of animating.
+ */
+.processing-dots::after {
+  content: '…';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .processing-dots::after {
+    content: '';
+    animation: processing-dots 1.2s steps(1, end) infinite;
+  }
+}
+
+@keyframes processing-dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
+  }
+}
