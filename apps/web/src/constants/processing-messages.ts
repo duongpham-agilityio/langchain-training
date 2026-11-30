@@ -1,81 +1,44 @@
 import { TOOL_NAMES } from '@training/contracts';
 
-// Status texts the chat processing indicator shows while the agent server works
-// (the "Pondering…" style of other AI agents). Each text must be true for the
-// phase it belongs to: the indicator picks the phase from what the agent is
-// doing right now, then rotates randomly inside that phase. Wording is product
-// copy: edit freely, keep each one short.
-export const enum ProcessingPhase {
-  // The user just sent a message, nothing came back yet.
-  Thinking = 'thinking',
-  // The model is streaming text or between steps.
-  Writing = 'writing',
-  // A tool call is running.
-  LoadingSkill = 'loading-skill',
-  Preview = 'preview',
-  Changelog = 'changelog',
-  Publishing = 'publishing',
-  Memory = 'memory',
-  Time = 'time',
-}
+// Status texts of the chat processing indicator. Each one says what the agent
+// is doing at that moment: the indicator picks it from the newest message of the
+// thread (see components/chat/ProcessingIndicator.tsx). Wording is product copy.
 
-export const PROCESSING_MESSAGES: Record<ProcessingPhase, readonly string[]> = {
-  [ProcessingPhase.Thinking]: [
-    'Thinking',
-    'Pondering',
-    'Reading your message',
-    'Working it out',
-  ],
-  [ProcessingPhase.Writing]: [
-    'Writing',
-    'Polishing the wording',
-    'Putting it together',
-  ],
-  [ProcessingPhase.LoadingSkill]: [
-    'Checking the formatting rules',
-    'Reading the release guidelines',
-    'Getting the format right',
-  ],
-  [ProcessingPhase.Preview]: [
-    'Building the preview',
-    'Rendering your release notes',
-    'Laying out the draft',
-  ],
-  [ProcessingPhase.Changelog]: [
-    'Looking through the changelog',
-    'Searching past releases',
-    'Gathering release history',
-  ],
-  [ProcessingPhase.Publishing]: [
-    'Preparing to publish',
-    'Getting the release ready to send',
-  ],
-  [ProcessingPhase.Memory]: [
-    'Checking your preferences',
-    'Updating your preferences',
-  ],
-  [ProcessingPhase.Time]: ['Checking the date and time'],
+// The user's message went out and nothing came back yet.
+export const THINKING_MESSAGE = 'Thinking';
+
+// The model is writing text, or the tool that ran has no entry in TOOL_MESSAGES.
+export const WRITING_MESSAGE = 'Writing the reply';
+
+// Tool name -> what that tool is doing. The memory tools and `load_skill` are
+// server-only tools that contracts does not export, so their names are literals.
+export const TOOL_MESSAGES: Record<string, string> = {
+  [TOOL_NAMES.getCurrentDateTime]: 'Checking the current date and time',
+  [TOOL_NAMES.renderReleaseNotesPreview]: 'Building the release preview',
+  [TOOL_NAMES.editReleaseItem]: 'Applying your edit to the release',
+  [TOOL_NAMES.getChangelog]: 'Looking up your saved releases',
+  [TOOL_NAMES.showChangelogAnswer]: 'Preparing the changelog answer',
+  [TOOL_NAMES.publishChangelogPage]: 'Publishing the changelog page',
+  [TOOL_NAMES.publishReleaseNotesToSlack]: 'Asking to publish to Slack',
+  [TOOL_NAMES.executeSlackPublish]: 'Publishing to Slack',
+  [TOOL_NAMES.scheduleReleaseSend]: 'Asking to schedule the send',
+  [TOOL_NAMES.executeScheduleSend]: 'Scheduling the send',
+  [TOOL_NAMES.sendReleaseEmail]: 'Asking to send the email',
+  saveUserPreferences: 'Saving your preferences',
+  getUserPreferences: 'Reading your preferences',
+  clearUserPreferences: 'Clearing your preferences',
 };
 
-// Tool name -> phase. Names that are not listed fall back to Writing. The
-// first three are server-only tools that contracts does not export.
-export const TOOL_PHASES: Record<string, ProcessingPhase> = {
-  load_skill: ProcessingPhase.LoadingSkill,
-  saveUserPreferences: ProcessingPhase.Memory,
-  getUserPreferences: ProcessingPhase.Memory,
-  clearUserPreferences: ProcessingPhase.Memory,
-  [TOOL_NAMES.getCurrentDateTime]: ProcessingPhase.Time,
-  [TOOL_NAMES.renderReleaseNotesPreview]: ProcessingPhase.Preview,
-  [TOOL_NAMES.editReleaseItem]: ProcessingPhase.Preview,
-  [TOOL_NAMES.getChangelog]: ProcessingPhase.Changelog,
-  [TOOL_NAMES.showChangelogAnswer]: ProcessingPhase.Changelog,
-  [TOOL_NAMES.publishChangelogPage]: ProcessingPhase.Publishing,
-  [TOOL_NAMES.publishReleaseNotesToSlack]: ProcessingPhase.Publishing,
-  [TOOL_NAMES.executeSlackPublish]: ProcessingPhase.Publishing,
-  [TOOL_NAMES.sendReleaseEmail]: ProcessingPhase.Publishing,
-  [TOOL_NAMES.scheduleReleaseSend]: ProcessingPhase.Publishing,
-  [TOOL_NAMES.executeScheduleSend]: ProcessingPhase.Publishing,
-};
+export const LOAD_SKILL_TOOL_NAME = 'load_skill';
 
-// How long each message stays before the next random one of the phase replaces it.
-export const PROCESSING_MESSAGE_INTERVAL_MS = 2600;
+// Used for `load_skill` when its arguments do not name exactly one known skill.
+export const LOAD_SKILL_MESSAGE = 'Loading the release rules';
+
+// Skill name (apps/ai/src/skills) -> what loading it means.
+export const SKILL_MESSAGES: Record<string, string> = {
+  'commit-pr-parsing': 'Loading the commit and PR parsing rules',
+  'classification-rules': 'Loading the change classification rules',
+  'platform-formatting': 'Loading the platform formatting rules',
+  'release-reporting': 'Loading the release report rules',
+  'changelog-page': 'Loading the changelog page design rules',
+};
