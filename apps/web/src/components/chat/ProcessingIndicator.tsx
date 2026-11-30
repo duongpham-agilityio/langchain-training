@@ -8,32 +8,34 @@ import {
   TOOL_PHASES,
 } from '@/constants/processing-messages.ts';
 
-// What the agent is doing right now, read from the thread: the newest tool call
-// that has no result yet decides the phase; otherwise a reply being written
-// means Writing, and no reply yet means Thinking.
+// What the agent is doing right now, read from the newest message only:
+// - user (or nothing yet): the server has not answered, so Thinking;
+// - assistant: its last tool call decides the phase, no tool call means a reply
+//   is being written;
+// - tool: a result just came back, so keep the phase of that tool (its message
+//   only has the call id, the name is on the assistant message that made it).
+// With parallel tool calls the text can lag one step behind; that is accepted
+// to avoid scanning the whole thread on every streamed token.
 const useProcessingPhase = (): ProcessingPhase => {
   const { agent } = useAgent({ agentId: RELEASE_COPILOT_AGENT_ID });
   const messages = agent.messages;
+  const last = messages[messages.length - 1];
 
-  const answered = new Set<string>();
-  for (const message of messages) {
-    if (message.role === 'tool') answered.add(message.toolCallId);
-  }
+  if (!last || last.role === 'user') return ProcessingPhase.Thinking;
 
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i];
-    if (message.role === 'user') return ProcessingPhase.Thinking;
-    if (message.role !== 'assistant') continue;
-    const pending = (message.toolCalls ?? []).filter(
-      (call) => !answered.has(call.id),
-    );
-    const last = pending[pending.length - 1];
-    if (last) {
-      return TOOL_PHASES[last.function.name] ?? ProcessingPhase.Writing;
+  let toolName: string | undefined;
+  if (last.role === 'assistant') {
+    toolName = last.toolCalls?.at(-1)?.function.name;
+  } else if (last.role === 'tool') {
+    for (let i = messages.length - 2; i >= 0 && !toolName; i--) {
+      const message = messages[i];
+      if (message.role !== 'assistant') continue;
+      toolName = message.toolCalls?.find((call) => call.id === last.toolCallId)
+        ?.function.name;
     }
-    return ProcessingPhase.Writing;
   }
-  return ProcessingPhase.Thinking;
+
+  return (toolName && TOOL_PHASES[toolName]) || ProcessingPhase.Writing;
 };
 
 // A random index that differs from `previous` so the text visibly changes (a
