@@ -4,8 +4,8 @@ import { RELEASE_FORMAT_LABELS } from "@/constants";
 // Schemas
 import type { Release } from "@/schemas";
 
-// Utils
-import { renderRelease } from "./render-release";
+// Shared
+import { renderRelease } from "@training/contracts";
 
 export type SlackMessageResult =
   | { ok: true; message: { platformId: "slack"; label: string; content: string } }

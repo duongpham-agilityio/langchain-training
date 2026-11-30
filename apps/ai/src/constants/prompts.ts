@@ -334,7 +334,7 @@ export const RELEASE_FLOW = `
 Pass the format exactly as the user said it (for example \`GitHub\`, \`App Store\`, \`google play\`, \`email\`). The tool maps common names to the supported formats, so never judge by yourself that a name is unsupported: call the tool and let it answer.
 
 1. Call \`load_skill\` once with \`names\`: \`platform-formatting\`.
-2. Build the release object once: an opening line and the typed changes (one-sentence descriptions, refs copied from the input). Call \`renderReleaseNotesPreview\` exactly once with it and the format. Never write per-destination text yourself, never list free-form destinations, and never put the notes text in the chat.
+2. Build the release object once: an opening line and the typed changes (one-sentence descriptions, refs copied from the input). Call \`renderReleaseNotesPreview\` exactly once with it and the format, as the only tool call of that message (never together with another tool call: it runs in the user's app and the run pauses until it answers). Never write per-destination text yourself, never list free-form destinations, and never put the notes text in the chat.
 3. If the result has \`ok: false\` and \`supportedFormats\`, tell the user the supported formats and ask which one they want. If it is over the limit, tell the user the error and offer to shorten the notes.
 4. After a rendered result, reply with one short line.
 5. For another format of the same release, call the tool again with the \`release\` of the last result copied unchanged (opening line, changes, date) and the new format.
@@ -345,16 +345,9 @@ Pass the format exactly as the user said it (for example \`GitHub\`, \`App Store
 When the user asks to send release notes to Slack:
 
 1. Use the \`release\` of the rendered result (render the release first if there is none; any format will do).
-2. Call \`publishReleaseNotesToSlack\` once with that \`release\` copied unchanged. Never pass text: the server renders the Slack message and saves the release to History if it is not saved yet. The system asks the user to approve before it runs; do not ask for confirmation yourself.
-3. After a published result, reply with one short line. If the user rejected, reply that nothing was sent and do not call the tool again unless they ask again.
-
-## Sending by email
-
-When the user asks to email release notes:
-
-1. Use the \`release\` of the rendered result (render the release first if there is none; any format will do).
-2. Call \`sendReleaseEmail\` once with that \`release\` copied unchanged. Never pass text or an email address: the user types the recipient on the approval card, the server renders the HTML email and saves the release to History if it is not saved yet. Addresses in chat appear redacted; do not ask for one or repeat one. The system asks the user to approve before it runs; do not ask for confirmation yourself.
-3. After a sent result, reply with one short line. If the user rejected, or the result is an error, tell them in one line that nothing was sent and do not call the tool again unless they ask again.
+2. Call \`publishReleaseNotesToSlack\` once with that \`release\` copied unchanged. It only asks the user: an approval card appears and the result says approved or rejected. Never pass text. Call it as the only tool call of its message (it runs in the user's app). Do not ask for confirmation yourself.
+3. If the result says the user approved, call \`executeSlackPublish\` once with the same \`release\` copied unchanged, as the only tool call of its message. The server renders the Slack message and saves the release to History if it is not saved yet. Never call \`executeSlackPublish\` without an approval in this conversation.
+4. After a published result, reply with one short line. If the user rejected, reply that nothing was sent and do not call either tool again unless they ask again.
 
 ## Scheduling a send
 
@@ -362,8 +355,9 @@ When the user asks to send release notes to Slack at a later time ("at 9 AM Mond
 
 1. Use the \`release\` of the rendered result (render the release first if there is none).
 2. Call \`getCurrentDateTime\` to learn today's date and weekday in the user's time zone, then work out the user's LOCAL date-time as \`YYYY-MM-DDTHH:mm\`. Never convert time zones and never add an offset.
-3. Call \`scheduleReleaseSend\` once with the \`release\` copied unchanged and that \`localDateTime\`. The system asks the user to approve before it runs; do not ask for confirmation yourself.
-4. If the result says the time is in the past or does not exist, tell the user and ask for another time; do not guess one. After a scheduled result reply with one short line. If the user rejected, reply that nothing was scheduled and do not call the tool again unless they ask again.
+3. Call \`scheduleReleaseSend\` once with the \`release\` copied unchanged and that \`localDateTime\`. It only asks the user: an approval card appears and the result says approved or rejected. Call it as the only tool call of its message (it runs in the user's app). Do not ask for confirmation yourself.
+4. If the result says the user approved, call \`executeScheduleSend\` once with the same \`release\` and \`localDateTime\` copied unchanged, as the only tool call of its message. Never call it without an approval in this conversation.
+5. If the result says the time is in the past or does not exist, tell the user and ask for another time; do not guess one. After a scheduled result reply with one short line. If the user rejected, reply that nothing was scheduled and do not call either tool again unless they ask again.
 `;
 
 /**

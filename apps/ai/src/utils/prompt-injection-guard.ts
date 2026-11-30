@@ -4,6 +4,7 @@ import { ChatOpenAI } from "@langchain/openai";
 import {
   PROMPT_INJECTION_CHECK_FAILED,
   PROMPT_INJECTION_CLASSIFIER_PROMPT,
+  PROMPT_INJECTION_NOSTREAM_TAG,
   PROMPT_INJECTION_REFUSAL,
 } from "@/constants";
 
@@ -35,7 +36,10 @@ export type PromptInjectionGuard = (
  * model sits on the same provider anyway.
  */
 export const createPromptInjectionGuard = (model: ClassifierModel): PromptInjectionGuard => {
-  const classifier = model.withStructuredOutput(PromptInjectionVerdictSchema);
+  // Tagged so the graph's messages stream never forwards the verdict to the client as chat text.
+  const classifier = model
+    .withStructuredOutput(PromptInjectionVerdictSchema)
+    .withConfig({ tags: [PROMPT_INJECTION_NOSTREAM_TAG] });
   return async (text, previousAssistantText) => {
     try {
       const { verdict } = await classifier.invoke([

@@ -9,7 +9,7 @@ import { DRAFT_CONTEXT_CONFIG_KEY } from "@/constants";
 
 /**
  * Gives the model the draft the user is looking at, for this call only. The draft arrives in
- * `configurable` (see `ReleaseNotesAguiAgent.run`) and is appended to the latest human message in the
+ * `configurable` (see `chainFn`) and is appended to the latest human message in the
  * request copy, never in graph state, so the checkpointer keeps the message as the user sent it and
  * the next turn starts clean. It is not in the system prompt either, which stays static for the
  * provider prompt cache.

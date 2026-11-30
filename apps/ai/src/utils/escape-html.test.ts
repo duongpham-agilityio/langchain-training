@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { escapeHtml } from "./escape-html";
+import { escapeHtml } from "@training/contracts";
 
 describe("escapeHtml", () => {
   it("escapes the five HTML special characters", () => {

@@ -25,7 +25,7 @@ import {
   createUserMemoryStore,
   ensureThreadsTable,
 } from "@/db";
-import { type AuthEnv, createIdentifyRunUser, createIdentifyUser, createRequireAuth } from "@/middlewares";
+import { type AuthEnv, createRequireAuth, createRunContext, identifyUserFromRequest } from "@/middlewares";
 import { startScheduler } from "@/services";
 import {
   createChangelogRoute,
@@ -79,23 +79,29 @@ const langsmithClient = config.langsmith.apiKey
 
 export const supabaseAdmin = createSupabaseAdminClient();
 
-// Built once; the AG-UI agent runs it with the Postgres checkpointer.
-const baseAgent = createBaseAgent(pgPool, { checkpointer, store: userMemoryStore });
+// One thread gate, shared by the Hono run-context middleware and the agent's final thread row.
+const threadGate = createThreadGate(pgPool);
+
+// Built once; the AG-UI agent runs it with the Postgres checkpointer. The injection guard runs inside the graph (middleware).
+const baseAgent = createBaseAgent(pgPool, {
+  checkpointer,
+  store: userMemoryStore,
+  promptInjectionGuard: createPromptInjectionGuard(new ChatOpenAI({ model: config.guardModel, temperature: 0 })),
+});
+
+const projectGate = createProjectGate(pgPool);
 
 const runtime = new CopilotRuntime({
   agents: {
     [RELEASE_COPILOT_AGENT_ID]: createAguiAgent(
       baseAgent,
       createThreadTitleScheduler(pgPool, new ChatOpenAI({ model: config.model })),
-      createPromptInjectionGuard(new ChatOpenAI({ model: config.guardModel, temperature: 0 })),
       createAnswerEvaluationScheduler(langsmithClient),
-      createThreadGate(pgPool),
-      createIdentifyRunUser(supabaseAdmin),
-      createProjectGate(pgPool),
+      threadGate,
     ),
   },
-  // Scopes every runtime thread operation to the verified caller (a thread id alone is no longer enough).
-  identifyUser: createIdentifyUser(supabaseAdmin),
+  // Scopes every runtime thread operation to the caller the run-context middleware verified (a thread id alone is no longer enough).
+  identifyUser: identifyUserFromRequest,
 });
 
 const app = new Hono<AuthEnv>();
@@ -127,6 +133,8 @@ app.get(HEALTH_PATH, async (c) => {
   return c.json({ ok: db.reachable, db, models }, db.reachable ? 200 : 503);
 });
 
+// After requireAuth (`/api/*`): verifies the project and the thread and injects the run context headers the stock agent reads.
+app.use(`${config.runtimeBasePath}/*`, createRunContext(projectGate, threadGate));
 app.route(
   "/",
   createCopilotEndpoint({

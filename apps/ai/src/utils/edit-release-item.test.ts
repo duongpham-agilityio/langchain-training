@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { hashRelease } from "@training/contracts";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import type { Release } from "@/schemas";
 
 import { applyReleaseEdit, checkEditHash } from "./edit-release-item";
-import { hashRelease } from "./hash-release";
 
 const release: Release = {
   date: "20261114",
@@ -39,21 +39,24 @@ describe("applyReleaseEdit", () => {
 });
 
 describe("checkEditHash", () => {
-  const hash = hashRelease(release);
-
-  it("accepts a matching hash, with or without the on-screen hash", () => {
-    expect(checkEditHash(hash, release).ok).toBe(true);
-    expect(checkEditHash(hash, release, hash).ok).toBe(true);
+  let hash = "";
+  beforeAll(async () => {
+    hash = await hashRelease(release);
   });
 
-  it("refuses a hash that is not the release's", () => {
-    const result = checkEditHash("deadbeef", release);
+  it("accepts a matching hash, with or without the on-screen hash", async () => {
+    expect((await checkEditHash(hash, release)).ok).toBe(true);
+    expect((await checkEditHash(hash, release, hash)).ok).toBe(true);
+  });
+
+  it("refuses a hash that is not the release's", async () => {
+    const result = await checkEditHash("deadbeef", release);
     expect(result).toMatchObject({ ok: false });
   });
 
-  it("refuses when the on-screen draft has moved on", () => {
-    const newer = hashRelease({ ...release, openingLine: "Newer." });
-    const result = checkEditHash(hash, release, newer);
+  it("refuses when the on-screen draft has moved on", async () => {
+    const newer = await hashRelease({ ...release, openingLine: "Newer." });
+    const result = await checkEditHash(hash, release, newer);
     expect(result.ok).toBe(false);
     expect(!result.ok && result.error).toMatch(/older draft/);
   });

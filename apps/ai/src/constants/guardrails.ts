@@ -30,4 +30,11 @@ export const PROMPT_INJECTION_REFUSAL =
 export const PROMPT_INJECTION_CHECK_FAILED =
   "I couldn't run the safety check on your message just now. Please try again in a moment.";
 
-export const GUARD_REPLIES = [PROMPT_INJECTION_REFUSAL, PROMPT_INJECTION_CHECK_FAILED];
+// The guard runs inside the graph (agent middleware), so its classifier call would stream its verdict JSON into the
+// chat as an assistant message. LangGraph's messages stream skips model calls carrying this tag.
+export const PROMPT_INJECTION_NOSTREAM_TAG = "nostream";
+
+export const GUARD_REPLIES =[PROMPT_INJECTION_REFUSAL, PROMPT_INJECTION_CHECK_FAILED];
+
+// Stock AG-UI path: logged when removing a blocked turn from the checkpointer fails; the refusal is still sent.
+export const BLOCKED_TURN_CLEANUP_FAILED = "[ai] could not remove a blocked turn from the checkpointer";
